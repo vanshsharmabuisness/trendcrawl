@@ -1,4 +1,5 @@
 # 🔥 TrendCrawl
+**[→ Live Demo](https://trendcrawl.netlify.app)**
 
 **Multi-source trend intelligence, powered by Firecrawl.**
 
