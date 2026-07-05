@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TrendCrawl — Multi-Source Trend Intelligence</title>
+<style>
+  :root{
+    --glass: rgba(255,255,255,0.06);
+    --glass-border: rgba(255,255,255,0.14);
+    --accent: #ff6b3d;
+    --accent2: #ff8f5c;
+    --text: #f4f4f5;
+    --muted: #a1a1aa;
+    --good: #4ade80;
+    --warn: #fbbf24;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+    font-weight: 300;
+    background: radial-gradient(circle at 20% 20%, #1a1a2e 0%, #0d0d14 45%, #050507 100%);
+    color: var(--text);
+    min-height: 100vh;
+    position: relative;
+    overflow-x: hidden;
+  }
+  .blob{ position: fixed; border-radius: 50%; filter: blur(90px); opacity: 0.35; z-index: 0; animation: float 18s ease-in-out infinite; }
+  .blob1{ width:500px; height:500px; background: #ff6b3d; top:-150px; left:-150px; }
+  .blob2{ width:400px; height:400px; background: #4f46e5; bottom:-100px; right:-100px; animation-delay: -6s; }
+  .blob3{ width:350px; height:350px; background: #06b6d4; top:40%; right:10%; animation-delay: -12s; }
+  @keyframes float{ 0%,100%{ transform: translate(0,0) scale(1); } 50%{ transform: translate(40px,-30px) scale(1.08); } }
+
+  .wrap{ position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 56px 24px 80px; }
+  header{ text-align:center; margin-bottom: 36px; }
+  header h1{ font-size: 2.6rem; font-weight: 200; letter-spacing: -0.02em;
+    background: linear-gradient(120deg, #fff, #ffb199); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header p{ color: var(--muted); margin-top:10px; font-size: 0.95rem; font-weight:300; }
+
+  .glass{ background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border-radius: 20px; padding: 28px; box-shadow: 0 8px 32px rgba(0,0,0,0.35); }
+  .panel{ margin-bottom: 24px; }
+  label{ display:block; font-size: 0.78rem; color: var(--muted); margin-bottom: 8px; letter-spacing: 0.03em; text-transform: uppercase; }
+  input, select{ width:100%; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); color: var(--text);
+    padding: 12px 14px; border-radius: 12px; font-size: 0.95rem; outline:none; transition: all 0.2s ease; font-family: inherit; }
+  input:focus{ border-color: var(--accent); background: rgba(255,255,255,0.07); }
+  .row{ display:flex; gap:16px; flex-wrap:wrap; }
+  .row > div{ flex:1; min-width:220px; }
+
+  .chip-input{ display:flex; flex-wrap:wrap; gap:8px; padding:10px; background: rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:12px; min-height:48px; align-items:center; }
+  .chip{ background: rgba(255,107,61,0.18); color: var(--accent2); padding:5px 10px; border-radius:8px; font-size:0.82rem; display:flex; align-items:center; gap:6px; }
+  .chip button{ background:none; border:none; color:var(--accent2); cursor:pointer; font-size:0.9rem; padding:0; line-height:1; }
+  .chip-input input{ flex:1; min-width:120px; border:none; background:transparent; padding:6px; }
+
+  button.primary{ padding: 14px 20px; border:none; border-radius: 14px; background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #14100f; font-weight: 600; font-size: 1rem; cursor:pointer; transition: transform 0.15s ease, box-shadow 0.15s ease;
+    box-shadow: 0 8px 24px rgba(255,107,61,0.35); }
+  button.primary:hover{ transform: translateY(-2px); box-shadow: 0 12px 30px rgba(255,107,61,0.5); }
+  button.primary:disabled{ opacity:0.5; cursor:not-allowed; transform:none; }
+  button.ghost{ padding: 14px 20px; border-radius:14px; background: rgba(255,255,255,0.05); border:1px solid var(--glass-border); color:var(--text); cursor:pointer; font-size:0.9rem; }
+  button.ghost:hover{ background: rgba(255,255,255,0.09); }
+  .btn-row{ display:flex; gap:12px; margin-top:16px; flex-wrap:wrap; }
+  .btn-row button{ flex:1; min-width:180px; }
+
+  .hint{ font-size: 0.78rem; color: var(--muted); margin-top:10px; line-height:1.5; }
+  .hint a{ color: var(--accent2); text-decoration:none; }
+
+  #status{ text-align:center; margin: 22px 0; color: var(--muted); font-size: 0.9rem; min-height: 20px; }
+  .spinner{ width:18px; height:18px; border-radius:50%; border: 2px solid rgba(255,255,255,0.15); border-top-color: var(--accent);
+    display:inline-block; vertical-align: middle; margin-right:8px; animation: spin 0.8s linear infinite; }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+
+  .stats-bar{ display:flex; gap:14px; flex-wrap:wrap; margin: 20px 0; }
+  .stat{ flex:1; min-width:140px; padding:16px; border-radius:14px; text-align:center; }
+  .stat .num{ font-size:1.6rem; font-weight:600; color: var(--accent2); }
+  .stat .lbl{ font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; margin-top:4px; }
+
+  .cards{ display:grid; gap:16px; margin-top: 10px; }
+  .card{ padding: 22px; border-radius: 16px; animation: rise 0.5s ease both; position:relative; }
+  @keyframes rise{ from{ opacity:0; transform: translateY(14px); } to{ opacity:1; transform:none; } }
+  .card .tag{ display:inline-block; font-size: 0.7rem; padding: 4px 10px; border-radius: 999px; background: rgba(255,107,61,0.15);
+    color: var(--accent2); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .card .score{ position:absolute; top:22px; right:22px; text-align:right; }
+  .card .score .val{ font-size:1.4rem; font-weight:700; color:var(--good); }
+  .card .score .lbl{ font-size:0.65rem; color:var(--muted); text-transform:uppercase; }
+  .card h3{ font-size: 1.15rem; font-weight:500; margin-bottom: 8px; padding-right:70px; }
+  .card p.trend{ color: var(--muted); font-size: 0.85rem; margin-bottom: 12px; }
+  .card p.idea{ font-size: 0.95rem; line-height:1.6; color: #e4e4e7; }
+  .meta{ display:flex; gap:18px; margin-top:14px; font-size:0.78rem; color:var(--muted); flex-wrap:wrap; }
+  .meta span b{ color: var(--accent2); }
+  .source-badge{ font-size:0.68rem; padding:3px 8px; border-radius:6px; background:rgba(255,255,255,0.06); color:var(--muted); }
+
+  footer{ text-align:center; margin-top: 50px; color: var(--muted); font-size: 0.78rem; }
+  footer a{ color: var(--accent2); text-decoration:none; }
+  .toggle-adv{ cursor:pointer; color:var(--accent2); font-size:0.8rem; margin-top:6px; display:inline-block; }
+  #advPanel{ display:none; margin-top:16px; }
+  #log{ max-height:120px; overflow-y:auto; font-size:0.72rem; color:var(--muted); margin-top:12px; font-family: 'SF Mono', monospace; line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="blob blob1"></div>
+<div class="blob blob2"></div>
+<div class="blob blob3"></div>
+
+<div class="wrap">
+  <header>
+    <h1>TrendCrawl</h1>
+    <p>Multi-source trend intelligence, powered by Firecrawl — scans several communities in parallel and ranks ideas by opportunity score.</p>
+  </header>
+
+  <div class="glass panel">
+    <div class="row">
+      <div>
+        <label>Firecrawl API Key</label>
+        <input id="fcKey" type="password" placeholder="fc-xxxxxxxxxxxxxxxx" autocomplete="off">
+      </div>
+      <div>
+        <label>Concurrency</label>
+        <select id="concurrency">
+          <option value="2">Conservative (2 at a time)</option>
+          <option value="4" selected>Balanced (4 at a time)</option>
+          <option value="6">Aggressive (6 at a time)</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-top:16px;">
+      <label>Subreddits / Topics to scan</label>
+      <div class="chip-input" id="chipContainer">
+        <input id="chipEntry" type="text" placeholder="type a subreddit and hit enter">
+      </div>
+      <p class="hint">Defaults are preloaded. Add or remove as many sources as you want — they're all scanned concurrently.</p>
+    </div>
+
+    <span class="toggle-adv" onclick="toggleAdv()">⚙ Optional: add an LLM key for sharper idea synthesis</span>
+    <div id="advPanel">
+      <div class="row">
+        <div>
+          <label>OpenAI-compatible API Key (optional)</label>
+          <input id="llmKey" type="password" placeholder="sk-xxxxxxxx (leave blank to use built-in scoring engine)">
+        </div>
+        <div>
+          <label>Model (optional)</label>
+          <input id="llmModel" type="text" placeholder="gpt-4o-mini" value="gpt-4o-mini">
+        </div>
+      </div>
+      <p class="hint">Without a key, the built-in scoring engine ranks trends by recency, cross-source overlap, and specificity. A key adds LLM-written idea framing on top of the same ranking.</p>
+    </div>
+
+    <div class="btn-row">
+      <button class="primary" id="runBtn" onclick="runScan()">🔥 Scan All Sources</button>
+      <button class="ghost" id="exportBtn" onclick="exportBoard()" disabled>⬇ Export idea board (.json)</button>
+    </div>
+    <p class="hint">Get a free Firecrawl key at <a href="https://firecrawl.dev" target="_blank">firecrawl.dev</a> — no card required for the free tier.</p>
+  </div>
+
+  <div id="status"></div>
+  <div id="statsBar" class="stats-bar" style="display:none;"></div>
+  <div class="cards" id="results"></div>
+  <div id="log"></div>
+
+  <footer>Built with Firecrawl · runs entirely in your browser · no data leaves your machine except direct API calls</footer>
+</div>
+
+<script>
+const FC_BASE = "https://api.firecrawl.dev/v1";
+const DEFAULT_SOURCES = ["artificial", "webdev", "startups"];
+let sources = [...DEFAULT_SOURCES];
+let lastBoard = null;
+
+function renderChips(){
+  const container = document.getElementById('chipContainer');
+  const entry = document.getElementById('chipEntry');
+  container.querySelectorAll('.chip').forEach(c => c.remove());
+  sources.forEach((s, i) => {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.innerHTML = `r/${s} <button onclick="removeSource(${i})">✕</button>`;
+    container.insertBefore(chip, entry);
+  });
+}
+function removeSource(i){ sources.splice(i,1); renderChips(); }
+document.addEventListener('DOMContentLoaded', () => {
+  renderChips();
+  document.getElementById('chipEntry').addEventListener('keydown', e => {
+    if(e.key === 'Enter' && e.target.value.trim()){
+      sources.push(e.target.value.trim().replace(/^r\//,''));
+      e.target.value = '';
+      renderChips();
+    }
+  });
+});
+function toggleAdv(){
+  const p = document.getElementById('advPanel');
+  p.style.display = p.style.display === 'block' ? 'none' : 'block';
+}
+function setStatus(html){ document.getElementById('status').innerHTML = html; }
+function log(msg){
+  const el = document.getElementById('log');
+  const line = document.createElement('div');
+  line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+async function withRetry(fn, attempts=3, baseDelay=800){
+  for(let i=0;i<attempts;i++){
+    try{ return await fn(); }
+    catch(err){
+      if(i === attempts-1) throw err;
+      await new Promise(r => setTimeout(r, baseDelay * Math.pow(2,i)));
+    }
+  }
+}
+
+async function pooledMap(items, worker, concurrency){
+  const results = new Array(items.length);
+  let cursor = 0;
+  async function next(){
+    while(cursor < items.length){
+      const idx = cursor++;
+      try{ results[idx] = await worker(items[idx], idx); }
+      catch(e){ results[idx] = { error: e.message, source: items[idx] }; }
+    }
+  }
+  await Promise.all(Array.from({length: Math.min(concurrency, items.length)}, next));
+  return results;
+}
+
+async function scrapeSubreddit(sub, key){
+  const url = `https://www.reddit.com/r/${encodeURIComponent(sub)}/top/?t=week`;
+  return withRetry(async () => {
+    const res = await fetch(`${FC_BASE}/scrape`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key}` },
+      body: JSON.stringify({ url, formats: ["markdown"] })
+    });
+    if(!res.ok){
+      const errText = await res.text();
+      throw new Error(`r/${sub} → ${res.status}: ${errText.slice(0,120)}`);
+    }
+    const data = await res.json();
+    return (data && data.data && data.data.markdown) ? data.data.markdown : (data.markdown || "");
+  });
+}
+
+function extractTitles(markdown){
+  const lines = markdown.split("\n").map(l=>l.trim()).filter(Boolean);
+  const titles = [];
+  for(const line of lines){
+    const cleaned = line.replace(/^#+\s*/,"").replace(/\[|\]|\(.*?\)/g,"").trim();
+    if(cleaned.length > 25 && cleaned.length < 140 && !/^(http|www)/i.test(cleaned)){
+      titles.push(cleaned);
+    }
+    if(titles.length >= 10) break;
+  }
+  return titles;
+}
+
+// scores each title on: length/specificity, keyword density of build-signal words, cross-source repetition
+function scoreTitle(title, allTitles){
+  const buildSignals = ["build","launch","tool","api","open source","released","ai agent","automation","scrape","workflow"];
+  const lower = title.toLowerCase();
+  let score = 40;
+  score += Math.min(title.length / 4, 20);
+  buildSignals.forEach(sig => { if(lower.includes(sig)) score += 8; });
+  const overlap = allTitles.filter(t => t !== title && similarity(t.toLowerCase(), lower) > 0.35).length;
+  score += overlap * 10;
+  return Math.round(Math.min(score, 98));
+}
+
+function similarity(a, b){
+  const wa = new Set(a.split(/\s+/).filter(w => w.length > 3));
+  const wb = new Set(b.split(/\s+/).filter(w => w.length > 3));
+  if(wa.size === 0 || wb.size === 0) return 0;
+  let shared = 0;
+  wa.forEach(w => { if(wb.has(w)) shared++; });
+  return shared / Math.max(wa.size, wb.size);
+}
+
+function ideaTemplates(){
+  return [
+    (t)=>`Build a tool that scrapes every top post about "${t}" this week and turns it into a single 60-second-read digest.`,
+    (t)=>`Auto-generate a side-by-side "what people actually think" comparison table from the top threads on "${t}".`,
+    (t)=>`Ship a live sentiment tracker for "${t}" — scrape hourly, plot excitement vs skepticism, post the chart daily.`,
+    (t)=>`Turn any long "${t}" thread into a clean thread-format post automatically — a "paste a link, get a thread" demo.`,
+    (t)=>`Surface the single most upvoted contrarian take on "${t}" — good fuel for a daily spicy post.`,
+    (t)=>`Detect every tool/product mentioned around "${t}" this week and build a ranked "what's actually being used" leaderboard.`
+  ];
+}
+
+function buildHeuristicIdeas(source, titles, allTitlesFlat){
+  const templates = ideaTemplates();
+  return titles.slice(0,4).map((title, i) => {
+    const score = scoreTitle(title, allTitlesFlat);
+    const template = templates[(title.length + i) % templates.length];
+    return {
+      source, trend: title, idea: template(source),
+      score, buildTime: score > 80 ? "1-2 hrs" : score > 60 ? "2-3 hrs" : "3-4 hrs"
+    };
+  });
+}
+
+async function llmRefine(ideas, key, model){
+  const prompt = `You work on Firecrawl's growth team. Given these ranked trend-based demo ideas (JSON), rewrite each "idea" field to be sharper and more specific about how Firecrawl's scrape/crawl API would be used, keeping "source", "trend" and "score" untouched. Return the same JSON array structure, nothing else.\n\n${JSON.stringify(ideas.slice(0,8))}`;
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${key}` },
+    body: JSON.stringify({ model: model || "gpt-4o-mini", messages: [{role:"user", content: prompt}], temperature: 0.7 })
+  });
+  if(!res.ok) throw new Error("LLM refine failed, keeping heuristic ideas.");
+  const data = await res.json();
+  const content = data.choices[0].message.content;
+  const match = content.match(/\[[\s\S]*\]/);
+  if(!match) throw new Error("Could not parse LLM output.");
+  return JSON.parse(match[0]);
+}
+
+function renderStats(sourcesScanned, totalTitles, avgScore, errors){
+  const bar = document.getElementById('statsBar');
+  bar.style.display = 'flex';
+  bar.innerHTML = `
+    <div class="glass stat"><div class="num">${sourcesScanned}</div><div class="lbl">Sources Scanned</div></div>
+    <div class="glass stat"><div class="num">${totalTitles}</div><div class="lbl">Signals Found</div></div>
+    <div class="glass stat"><div class="num">${avgScore}</div><div class="lbl">Avg Opportunity Score</div></div>
+    <div class="glass stat"><div class="num">${errors}</div><div class="lbl">Failed Fetches</div></div>
+  `;
+}
+
+async function runScan(){
+  const btn = document.getElementById('runBtn');
+  const exportBtn = document.getElementById('exportBtn');
+  const fcKey = document.getElementById('fcKey').value.trim();
+  const llmKey = document.getElementById('llmKey').value.trim();
+  const llmModel = document.getElementById('llmModel').value.trim();
+  const concurrency = parseInt(document.getElementById('concurrency').value, 10);
+  const resultsEl = document.getElementById('results');
+  document.getElementById('log').innerHTML = "";
+  resultsEl.innerHTML = "";
+  exportBtn.disabled = true;
+
+  if(!fcKey){
+    setStatus('<span style="color:#ff8f8f">⚠ Please enter your Firecrawl API key first.</span>');
+    return;
+  }
+  if(sources.length === 0){
+    setStatus('<span style="color:#ff8f8f">⚠ Add at least one subreddit to scan.</span>');
+    return;
+  }
+
+  btn.disabled = true;
+  setStatus(`<span class="spinner"></span> Scanning ${sources.length} sources (concurrency: ${concurrency})...`);
+
+  const perSourceResults = await pooledMap(sources, async (sub) => {
+    log(`fetching r/${sub}...`);
+    const markdown = await scrapeSubreddit(sub, fcKey);
+    const titles = extractTitles(markdown);
+    log(`r/${sub} → ${titles.length} signals extracted`);
+    return { source: sub, titles };
+  }, concurrency);
+
+  const errors = perSourceResults.filter(r => r.error).length;
+  const successful = perSourceResults.filter(r => !r.error);
+  const allTitlesFlat = successful.flatMap(r => r.titles);
+
+  setStatus('<span class="spinner"></span> Scoring and ranking ideas...');
+
+  let ideas = successful.flatMap(r => buildHeuristicIdeas(r.source, r.titles, allTitlesFlat));
+  ideas.sort((a,b) => b.score - a.score);
+  ideas = ideas.slice(0, 9);
+
+  if(llmKey && ideas.length){
+    try{ ideas = await llmRefine(ideas, llmKey, llmModel); }
+    catch(e){ log(e.message); }
+  }
+
+  const avgScore = ideas.length ? Math.round(ideas.reduce((s,i)=>s+i.score,0) / ideas.length) : 0;
+  renderStats(successful.length, allTitlesFlat.length, avgScore, errors);
+
+  setStatus(`✅ Scan complete — ${ideas.length} ranked ideas generated`);
+
+  ideas.forEach((idea, i) => {
+    const card = document.createElement('div');
+    card.className = 'glass card';
+    card.style.animationDelay = (i*0.06)+'s';
+    card.innerHTML = `
+      <span class="tag">Rank #${i+1}</span>
+      <span class="source-badge" style="margin-left:8px;">r/${idea.source}</span>
+      <div class="score"><div class="val">${idea.score}</div><div class="lbl">score</div></div>
+      <p class="trend">"${idea.trend}"</p>
+      <h3>💡 Demo Idea</h3>
+      <p class="idea">${idea.idea}</p>
+      <div class="meta">
+        <span>⏱ Build time: <b>${idea.buildTime}</b></span>
+      </div>
+    `;
+    resultsEl.appendChild(card);
+  });
+
+  lastBoard = { generatedAt: new Date().toISOString(), sourcesScanned: successful.map(r=>r.source), ideas };
+  exportBtn.disabled = false;
+  btn.disabled = false;
+}
+
+function exportBoard(){
+  if(!lastBoard) return;
+  const blob = new Blob([JSON.stringify(lastBoard, null, 2)], {type: "application/json"});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `trendcrawl-board-${Date.now()}.json`;
+  a.click();
+}
+</script>
+</body>
+</html>
